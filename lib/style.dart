@@ -3,11 +3,6 @@ import 'package:intl/intl.dart';
 
 import 'models/workout.dart';
 
-const blue = Color(0xFF2454D8);
-const ink = Color(0xFF11284C);
-const muted = Color(0xFF566984);
-const paper = Color(0xFFF4F7FC);
-const line = Color(0xFFE0E7F2);
 const heading = TextStyle(
   fontSize: 21,
   fontWeight: FontWeight.w800,
@@ -15,48 +10,66 @@ const heading = TextStyle(
 );
 const label = TextStyle(fontSize: 15, fontWeight: FontWeight.w700);
 
-final diaryTheme = ThemeData(
-  fontFamily: 'Manrope',
-  colorScheme: ColorScheme.fromSeed(seedColor: blue)
-      .copyWith(primary: blue, onSurface: ink, surface: Colors.white),
-  scaffoldBackgroundColor: paper,
-  appBarTheme: const AppBarTheme(
-    backgroundColor: paper,
-    foregroundColor: ink,
-    scrolledUnderElevation: 0,
-    centerTitle: false,
-    titleTextStyle: TextStyle(
-      fontFamily: 'Manrope',
-      color: ink,
-      fontSize: 20,
-      fontWeight: FontWeight.w800,
-    ),
-  ),
-  filledButtonTheme: FilledButtonThemeData(
-    style: FilledButton.styleFrom(
-      minimumSize: const Size(0, 54),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      textStyle: const TextStyle(
+final lightTheme = diaryTheme(Brightness.light);
+final darkTheme = diaryTheme(Brightness.dark);
+
+ThemeData diaryTheme(Brightness brightness) {
+  final dark = brightness == Brightness.dark;
+  final paper = dark ? const Color(0xFF101A2D) : const Color(0xFFF4F7FC);
+  final ink = dark ? const Color(0xFFF2F6FF) : const Color(0xFF11284C);
+  final muted = dark ? const Color(0xFFB2C2DF) : const Color(0xFF566984);
+  final line = dark ? const Color(0xFF344866) : const Color(0xFFE0E7F2);
+  final surface = dark ? const Color(0xFF1A2943) : Colors.white;
+  const blue = Color(0xFF2454D8);
+  return ThemeData(
+    fontFamily: 'Manrope',
+    colorScheme: ColorScheme.fromSeed(seedColor: blue, brightness: brightness)
+        .copyWith(
+          primary: dark ? const Color(0xFFA3C1FF) : blue,
+          onSurface: ink,
+          surface: surface,
+          onSurfaceVariant: muted,
+          outlineVariant: line,
+        ),
+    scaffoldBackgroundColor: paper,
+    appBarTheme: AppBarTheme(
+      backgroundColor: paper,
+      foregroundColor: ink,
+      scrolledUnderElevation: 0,
+      centerTitle: false,
+      titleTextStyle: TextStyle(
         fontFamily: 'Manrope',
+        color: ink,
+        fontSize: 20,
         fontWeight: FontWeight.w800,
-        fontSize: 16,
       ),
     ),
-  ),
-  inputDecorationTheme: InputDecorationTheme(
-    filled: true,
-    fillColor: Colors.white,
-    hintStyle: const TextStyle(color: muted, fontSize: 15),
-    border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
-    enabledBorder: OutlineInputBorder(
-      borderRadius: BorderRadius.circular(14),
-      borderSide: const BorderSide(color: line),
+    filledButtonTheme: FilledButtonThemeData(
+      style: FilledButton.styleFrom(
+        minimumSize: const Size(0, 54),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        textStyle: const TextStyle(
+          fontFamily: 'Manrope',
+          fontWeight: FontWeight.w800,
+          fontSize: 16,
+        ),
+      ),
     ),
-    errorMaxLines: 3,
-  ),
-  dividerColor: line,
-  snackBarTheme: const SnackBarThemeData(behavior: SnackBarBehavior.floating),
-);
+    inputDecorationTheme: InputDecorationTheme(
+      filled: true,
+      fillColor: surface,
+      hintStyle: TextStyle(color: muted, fontSize: 15),
+      border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(14),
+        borderSide: BorderSide(color: line),
+      ),
+      errorMaxLines: 3,
+    ),
+    dividerColor: line,
+    snackBarTheme: const SnackBarThemeData(behavior: SnackBarBehavior.floating),
+  );
+}
 
 class SportIcon extends StatelessWidget {
   const SportIcon(this.type, {super.key, this.size = 46});
@@ -65,8 +78,11 @@ class SportIcon extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final (icon, color) = switch (type) {
-      WorkoutType.running => (Icons.directions_run_rounded, blue),
+    final (icon, base) = switch (type) {
+      WorkoutType.running => (
+        Icons.directions_run_rounded,
+        const Color(0xFF2454D8),
+      ),
       WorkoutType.cycling => (
         Icons.directions_bike_rounded,
         const Color(0xFF00836D),
@@ -78,6 +94,9 @@ class SportIcon extends StatelessWidget {
       ),
       WorkoutType.other => (Icons.sports_rounded, const Color(0xFF7044BC)),
     };
+    final color = Theme.of(context).brightness == Brightness.dark
+        ? Color.lerp(base, Colors.white, 0.52)!
+        : base;
     return Container(
       width: size,
       height: size,

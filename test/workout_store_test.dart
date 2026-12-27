@@ -36,6 +36,103 @@ void main() {
     store = WorkoutStore(disk);
   });
 
+  test('график показывает семь дней, включая отдых и переход года', () async {
+    final now = DateTime(2027, 1, 2, 16);
+    final dates = [
+      DateTime(2026, 12, 26), // раньше окна
+      DateTime(2026, 12, 27),
+      DateTime(2026, 12, 31, 8),
+      DateTime(2026, 12, 31, 18),
+      DateTime(2027, 1, 2),
+      DateTime(2027, 1, 3), // позже окна
+    ];
+    for (final date in dates) {
+      await store.save(
+        Workout(
+          id: date.toString(),
+          date: date,
+          type: WorkoutType.running,
+          durationMinutes: 25,
+        ),
+      );
+    }
+    final week = store.activityLast7Days(now: now);
+    expect(week.keys.first, DateTime(2026, 12, 27));
+    expect(week.keys.last, DateTime(2027, 1, 2));
+    expect(week.values, [25, 0, 0, 0, 50, 0, 25]);
+  });
+
+  test(
+    'достижения зависят от числа тренировок и минут, прогресс ограничен',
+    () async {
+      expect(store.achievements.every((award) => award.progress == 0), isTrue);
+      for (int i = 1; i <= 50; i++) {
+        await store.save(workout('$i', 1, minutes: 20));
+        final names = store.achievements
+            .where((a) => a.earned)
+            .map((a) => a.name);
+        if (i == 1) expect(names, ['Первый шаг']);
+        if (i == 10 || i == 49) expect(names, ['Первый шаг', 'Дисциплина']);
+      }
+      expect(store.achievements.where((a) => a.earned).map((a) => a.name), [
+        'Первый шаг',
+        'Дисциплина',
+        'Чемпион',
+        'Тысяча минут',
+      ]);
+      expect(store.achievements.first.progress, 1);
+      await store.remove('1');
+      expect(store.achievements.last.earned, isFalse);
+    },
+  );
+
+  test(
+    'для Марафонца учитываются только километры бега, включая правки',
+    () async {
+      await store.save(workout('ride', 1, km: 60, type: WorkoutType.cycling));
+      await store.save(workout('first', 2, km: 21.123));
+      await store.save(workout('second', 3, km: 20.876));
+      final marathon = store.achievements.singleWhere(
+        (a) => a.name == 'Марафонец',
+      );
+      expect(marathon.current, 41.999);
+      expect(marathon.earned, isFalse);
+      await store.save(workout('second', 3, km: 20.877));
+      expect(
+        store.achievements.singleWhere((a) => a.name == 'Марафонец').earned,
+        isTrue,
+      );
+      await store.save(
+        workout('second', 3, km: 20.877, type: WorkoutType.cycling),
+      );
+      expect(
+        store.achievements.singleWhere((a) => a.name == 'Марафонец').earned,
+        isFalse,
+      );
+    },
+  );
+
+  test(
+    'дневник без настройки темы загружается и сохраняет старые данные',
+    () async {
+      disk.values['athlete_diary_v1'] = '{"weeklyGoal":4,"workouts":[{"id":"a","type":"running","date":"2026-10-25","durationMinutes":27,"distanceKm":5,"note":"Парк"}]}';
+      await store.load();
+      expect(store.darkMode, isFalse);
+      disk.failWrites.value = true;
+      await expectLater(store.toggleTheme(), throwsException);
+      expect(store.darkMode, isFalse);
+      disk.failWrites.value = false;
+      await store.toggleTheme();
+      await store.save(workout('new', 20));
+      final restored = WorkoutStore(disk);
+      await restored.load();
+      expect(restored.darkMode, isTrue);
+      expect(restored.weeklyGoal, 4);
+      expect(restored.totalCount, 2);
+      expect(restored.history().first.note, 'Парк');
+    },
+  );
+
   test(
     'для пустого дневника и занятий без дистанции нет выдуманных рекордов',
     () async {

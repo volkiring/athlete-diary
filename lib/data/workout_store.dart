@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../models/achievement.dart';
 import '../models/workout.dart';
 
 /// Единственный источник данных для обоих экранов.
@@ -13,6 +14,7 @@ class WorkoutStore extends ChangeNotifier {
   static const _key = 'athlete_diary_v1';
   List<Workout> _workouts = [];
   int _weeklyGoal = 3;
+  bool _darkMode = false;
   bool _saving = false;
 
   Future<void> load() async {
@@ -21,28 +23,37 @@ class WorkoutStore extends ChangeNotifier {
 
     final data = jsonDecode(text) as Map<String, dynamic>;
     final goal = data['weeklyGoal'] as int;
+    // В дневниках старых версий настройки темы ещё нет.
+    final darkMode = data['darkMode'] as bool? ?? false;
     RangeError.checkValueInInterval(goal, 1, 7);
     final items = data['workouts'] as List;
     _workouts = [
       for (final item in items) Workout.fromJson(item as Map<String, dynamic>),
     ];
     _weeklyGoal = goal;
+    _darkMode = darkMode;
     notifyListeners();
   }
 
   /// Сначала сохраняем весь небольшой дневник одной строкой. При ошибке
   /// экран и статистика продолжают показывать последнюю успешную версию.
-  Future<void> _commit(List<Workout> workouts, int goal) async {
+  Future<void> _commit(
+    List<Workout> workouts,
+    int goal, {
+    bool? darkMode,
+  }) async {
     if (_saving) throw StateError('Уже идёт сохранение');
     _saving = true;
     try {
       final text = jsonEncode({
         'weeklyGoal': goal,
+        'darkMode': darkMode ?? _darkMode,
         'workouts': [for (final workout in workouts) workout.toJson()],
       });
       await _preferences.setString(_key, text);
       _workouts = workouts;
       _weeklyGoal = goal;
+      _darkMode = darkMode ?? _darkMode;
       notifyListeners();
     } finally {
       _saving = false;
@@ -70,6 +81,11 @@ class WorkoutStore extends ChangeNotifier {
     return _commit(_workouts, goal);
   }
 
+  bool get darkMode => _darkMode;
+
+  Future<void> toggleTheme() =>
+      _commit(_workouts, _weeklyGoal, darkMode: !_darkMode);
+
   /// В один день первой показываем запись, добавленную последней.
   List<Workout> history({WorkoutType? type}) {
     final result = _workouts
@@ -88,6 +104,40 @@ class WorkoutStore extends ChangeNotifier {
   double get totalDistanceKm =>
       _workouts.fold(0.0, (sum, w) => sum + (w.distanceKm ?? 0));
   int get weeklyGoal => _weeklyGoal;
+
+  /// Заполняем даже дни отдыха. Последний столбец всегда соответствует сегодня.
+  Map<DateTime, int> activityLast7Days({DateTime? now}) {
+    final today = now ?? DateTime.now();
+    final minutes = <DateTime, int>{
+      for (int i = 6; i >= 0; i--)
+        DateTime(today.year, today.month, today.day - i): 0,
+    };
+    for (final item in _workouts) {
+      final date = item.date;
+      final day = DateTime(date.year, date.month, date.day);
+      if (minutes.containsKey(day)) {
+        minutes[day] = minutes[day]! + item.durationMinutes;
+      }
+    }
+    return minutes;
+  }
+
+  /// Для точного сравнения с порогом в 42 км суммируем целые метры.
+  List<Achievement> get achievements {
+    int runningMeters = 0;
+    for (final item in _workouts) {
+      if (item.type == WorkoutType.running) {
+        runningMeters += ((item.distanceKm ?? 0) * 1000).round();
+      }
+    }
+    return [
+      Achievement('Первый шаг', 'Первая тренировка', totalCount, 1),
+      Achievement('Дисциплина', '10 тренировок', totalCount, 10),
+      Achievement('Марафонец', '42 км бега в сумме', runningMeters / 1000, 42),
+      Achievement('Чемпион', '50 тренировок', totalCount, 50),
+      Achievement('Тысяча минут', '1 000 минут занятий', totalMinutes, 1000),
+    ];
+  }
 
   /// За один проход находим три тренировки. При равенстве остаётся
   /// первая добавленная запись. Фильтр истории на рекорды не влияет.

@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/workout_store.dart';
 import '../style.dart';
+import 'activity_chart.dart';
 
 class Summary extends StatelessWidget {
   const Summary({super.key, required this.store});
@@ -66,19 +67,23 @@ class Summary extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final dark = colors.brightness == Brightness.dark;
     final done = store.countLastDays(7);
     final reached = done >= store.weeklyGoal;
     return Material(
-      color: Colors.white,
+      color: colors.surface,
       borderRadius: BorderRadius.circular(24),
       clipBehavior: Clip.antiAlias,
       child: Column(
         children: [
           Ink(
-            decoration: const BoxDecoration(
-              color: Color(0xFFDEECFF),
+            decoration: BoxDecoration(
+              color: dark ? const Color(0xFF213961) : const Color(0xFFDEECFF),
               image: DecorationImage(
-                image: AssetImage('assets/trail.png'),
+                image: AssetImage(
+                  dark ? 'assets/trail_night.png' : 'assets/trail.png',
+                ),
                 alignment: Alignment.centerRight,
                 fit: BoxFit.fitHeight,
               ),
@@ -110,10 +115,10 @@ class Summary extends StatelessWidget {
                                     style: label,
                                   ),
                                   const SizedBox(width: 7),
-                                  const Icon(
+                                  Icon(
                                     Icons.edit_outlined,
                                     size: 16,
-                                    color: blue,
+                                    color: colors.primary,
                                     semanticLabel: 'Изменить цель',
                                   ),
                                 ],
@@ -147,15 +152,19 @@ class Summary extends StatelessWidget {
                               value: store.goalProgress(),
                               borderRadius: BorderRadius.circular(6),
                               minHeight: 8,
-                              backgroundColor: Colors.white,
+                              backgroundColor: dark
+                                  ? colors.surface
+                                  : Colors.white,
                             ),
                             const SizedBox(height: 9),
-                            const Text(
+                            Text(
                               'За последние 7 дней',
                               style: TextStyle(
                                 fontSize: 13,
                                 fontWeight: FontWeight.w600,
-                                color: Color(0xFF334F79),
+                                color: dark
+                                    ? const Color(0xFFD4E4FF)
+                                    : const Color(0xFF334F79),
                               ),
                             ),
                           ],
@@ -173,18 +182,18 @@ class Summary extends StatelessWidget {
               child: Row(
                 children: [
                   _Stat('Всего занятий', '${store.totalCount}'),
-                  const VerticalDivider(
+                  VerticalDivider(
                     width: 1,
                     indent: 5,
                     endIndent: 5,
-                    color: line,
+                    color: colors.outlineVariant,
                   ),
                   _Stat('Время', durationText(store.totalMinutes)),
-                  const VerticalDivider(
+                  VerticalDivider(
                     width: 1,
                     indent: 5,
                     endIndent: 5,
-                    color: line,
+                    color: colors.outlineVariant,
                   ),
                   _Stat(
                     'Дистанция',
@@ -194,6 +203,8 @@ class Summary extends StatelessWidget {
               ),
             ),
           ),
+          const Divider(height: 1, indent: 18, endIndent: 18),
+          ActivityChart(minutes: store.activityLast7Days()),
         ],
       ),
     );
@@ -221,8 +232,8 @@ class _Stat extends StatelessWidget {
               fit: BoxFit.scaleDown,
               child: Text(
                 title,
-                style: const TextStyle(
-                  color: muted,
+                style: TextStyle(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
                   fontSize: 13,
                   fontWeight: FontWeight.w600,
                 ),

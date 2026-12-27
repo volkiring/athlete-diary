@@ -156,13 +156,13 @@ class _AddWorkoutScreenState extends State<AddWorkoutScreen> {
                     onTap: _pickDate,
                     borderRadius: BorderRadius.circular(14),
                     child: InputDecorator(
-                      decoration: const InputDecoration(
+                      decoration: InputDecoration(
                         prefixIcon: Icon(
                           Icons.calendar_today_outlined,
                           size: 21,
-                          color: blue,
+                          color: Theme.of(context).colorScheme.primary,
                         ),
-                        suffixIcon: Icon(Icons.chevron_right_rounded),
+                        suffixIcon: const Icon(Icons.chevron_right_rounded),
                       ),
                       child: Text(
                         DateFormat('d MMMM y', 'ru').format(_date),

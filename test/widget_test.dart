@@ -1,6 +1,7 @@
 import 'package:athlete_diary/data/workout_store.dart';
 import 'package:athlete_diary/main.dart';
 import 'package:athlete_diary/models/workout.dart';
+import 'package:athlete_diary/screens/activity_chart.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -29,6 +30,42 @@ void main() {
     await tester.tap(target);
     await tester.pumpAndSettle();
   }
+
+  testWidgets('график, медали и переключение темы на экране 320 пикселей', (
+    tester,
+  ) async {
+    await start(tester, width: 320);
+    final chart = find.byType(ActivityChart);
+    expect(
+      find.descendant(of: chart, matching: find.byType(Tooltip)),
+      findsNWidgets(7),
+    );
+    expect(find.text('0 из 5'), findsOneWidget);
+    await tap(tester, find.byTooltip('Тёмная тема'));
+    expect(Theme.of(tester.element(chart)).brightness, Brightness.dark);
+    await store.save(
+      Workout(
+        id: '1',
+        type: WorkoutType.running,
+        date: DateTime.now(),
+        durationMinutes: 30,
+        distanceKm: 5,
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(
+      find.descendant(of: chart, matching: find.text('30')),
+      findsOneWidget,
+    );
+    expect(find.text('1 из 5'), findsOneWidget);
+    await tap(tester, find.text('Достижения'));
+    expect(find.text('Получено'), findsOneWidget);
+    expect(find.text('5 / 42'), findsOneWidget);
+    expect(find.text('Дисциплина'), findsOneWidget);
+    await tap(tester, find.byTooltip('Закрыть'));
+    await tap(tester, find.byTooltip('Светлая тема'));
+    expect(Theme.of(tester.element(chart)).brightness, Brightness.light);
+  });
 
   testWidgets('на телефоне рекорд открывает форму и меняется после правки', (
     tester,
@@ -97,7 +134,13 @@ void main() {
     expect(find.text('Таких тренировок пока нет'), findsOneWidget);
     await tap(tester, find.text('Плавание'));
     await tap(tester, find.text('Все виды'));
-    expect(find.text('60 мин'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(Dismissible),
+        matching: find.text('60 мин'),
+      ),
+      findsOneWidget,
+    );
   });
   testWidgets(
     'добавление, валидация, правка, отмена и подтверждение удаления',
@@ -159,7 +202,13 @@ void main() {
       await tap(tester, find.text('Бег').last);
       expect(find.text('Таких тренировок пока нет'), findsOneWidget);
       await tap(tester, find.text('Показать все'));
-      expect(find.text('60 мин'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(Dismissible),
+          matching: find.text('60 мин'),
+        ),
+        findsOneWidget,
+      );
     },
   );
 

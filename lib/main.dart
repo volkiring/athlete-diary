@@ -25,14 +25,20 @@ class _AthleteDiaryAppState extends State<AthleteDiaryApp> {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'Дневник спортсмена',
-      debugShowCheckedModeBanner: false,
-      theme: diaryTheme,
-      locale: const Locale('ru'),
-      localizationsDelegates: GlobalMaterialLocalizations.delegates,
-      supportedLocales: const [Locale('ru')],
-      home: FutureBuilder<void>(
+    return ListenableBuilder(
+      listenable: widget.store,
+      builder: (context, home) => MaterialApp(
+        title: 'Дневник спортсмена',
+        debugShowCheckedModeBanner: false,
+        theme: lightTheme,
+        darkTheme: darkTheme,
+        themeMode: widget.store.darkMode ? ThemeMode.dark : ThemeMode.light,
+        locale: const Locale('ru'),
+        localizationsDelegates: GlobalMaterialLocalizations.delegates,
+        supportedLocales: const [Locale('ru')],
+        home: home,
+      ),
+      child: FutureBuilder<void>(
         future: _loading,
         builder: (context, snapshot) {
           if (snapshot.hasError) {

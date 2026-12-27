@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import '../data/workout_store.dart';
 import '../models/workout.dart';
 import '../style.dart';
+import 'achievements.dart';
 import 'add_workout_screen.dart';
 import 'personal_records.dart';
 import 'summary.dart';
@@ -65,7 +66,16 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
+  Future<void> _toggleTheme() async {
+    try {
+      await widget.store.toggleTheme();
+    } catch (_) {
+      if (mounted) showSaveError(context);
+    }
+  }
+
   Widget _historyTitle() {
+    final colors = Theme.of(context).colorScheme;
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
@@ -98,13 +108,16 @@ class _HomeScreenState extends State<HomeScreen> {
                     child: Text(
                       _filter?.title ?? 'Все виды',
                       overflow: TextOverflow.ellipsis,
-                      style: label.copyWith(color: blue, fontSize: 14),
+                      style: label.copyWith(
+                        color: colors.primary,
+                        fontSize: 14,
+                      ),
                     ),
                   ),
                   const SizedBox(width: 4),
-                  const Icon(
+                  Icon(
                     Icons.keyboard_arrow_down_rounded,
-                    color: blue,
+                    color: colors.primary,
                     size: 20,
                   ),
                 ],
@@ -128,6 +141,8 @@ class _HomeScreenState extends State<HomeScreen> {
               if (!wide) ...[
                 Summary(store: widget.store),
                 const SizedBox(height: 12),
+                Achievements(items: widget.store.achievements),
+                const SizedBox(height: 8),
                 PersonalRecords(store: widget.store, onOpen: _openForm),
                 const SizedBox(height: 8),
               ],
@@ -156,6 +171,7 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     final wide = MediaQuery.sizeOf(context).width >= 820;
+    final colors = Theme.of(context).colorScheme;
     final addButton = FilledButton.icon(
       onPressed: () => _openForm(),
       icon: const Icon(Icons.add_rounded, size: 24),
@@ -174,7 +190,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Padding(
-                      padding: EdgeInsets.symmetric(vertical: wide ? 32 : 20),
+                      padding: EdgeInsets.symmetric(vertical: wide ? 20 : 12),
                       child: Row(
                         children: [
                           Image.asset('assets/mark.png', width: 36, height: 36),
@@ -199,11 +215,23 @@ class _HomeScreenState extends State<HomeScreen> {
                                   'd MMMM, EEE',
                                   'ru',
                                 ).format(DateTime.now()),
-                                style: const TextStyle(
-                                  color: muted,
+                                style: TextStyle(
+                                  color: colors.onSurfaceVariant,
                                   fontWeight: FontWeight.w600,
                                 ),
                               ),
+                            ),
+                          ),
+                          const SizedBox(width: 4),
+                          IconButton(
+                            tooltip: widget.store.darkMode
+                                ? 'Светлая тема'
+                                : 'Тёмная тема',
+                            onPressed: _toggleTheme,
+                            icon: Icon(
+                              widget.store.darkMode
+                                  ? Icons.light_mode_rounded
+                                  : Icons.dark_mode_outlined,
                             ),
                           ),
                         ],
@@ -223,6 +251,10 @@ class _HomeScreenState extends State<HomeScreen> {
                                   const SizedBox(height: 20),
                                   addButton,
                                   const SizedBox(height: 20),
+                                  Achievements(
+                                    items: widget.store.achievements,
+                                  ),
+                                  const SizedBox(height: 10),
                                   PersonalRecords(
                                     store: widget.store,
                                     onOpen: _openForm,
@@ -266,6 +298,7 @@ class _WorkoutTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
     final date = DateFormat('d MMM y', 'ru').format(item.date);
     final pace = item.paceMinPerKm;
     return Padding(
@@ -287,7 +320,7 @@ class _WorkoutTile extends StatelessWidget {
             return false;
           },
           child: Material(
-            color: Colors.white,
+            color: colors.surface,
             child: InkWell(
               onTap: onEdit,
               child: Padding(
@@ -308,7 +341,10 @@ class _WorkoutTile extends StatelessWidget {
                           const SizedBox(height: 2),
                           Text(
                             date,
-                            style: const TextStyle(fontSize: 13, color: muted),
+                            style: TextStyle(
+                              fontSize: 13,
+                              color: colors.onSurfaceVariant,
+                            ),
                           ),
                           const SizedBox(height: 9),
                           Wrap(
@@ -337,7 +373,7 @@ class _WorkoutTile extends StatelessWidget {
                               item.note,
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(color: muted),
+                              style: TextStyle(color: colors.onSurfaceVariant),
                             ),
                           ],
                         ],
@@ -345,7 +381,10 @@ class _WorkoutTile extends StatelessWidget {
                     ),
                     PopupMenuButton<String>(
                       tooltip: 'Действия',
-                      icon: const Icon(Icons.more_horiz, color: muted),
+                      icon: Icon(
+                        Icons.more_horiz,
+                        color: colors.onSurfaceVariant,
+                      ),
                       onSelected: (action) =>
                           action == 'edit' ? onEdit() : onDelete(),
                       itemBuilder: (_) => const [
@@ -371,6 +410,7 @@ class _EmptyHistory extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 32, 12, 16),
       child: Column(
@@ -380,7 +420,7 @@ class _EmptyHistory extends StatelessWidget {
                 ? Icons.sports_score_rounded
                 : Icons.filter_alt_off_outlined,
             size: 48,
-            color: blue,
+            color: colors.primary,
           ),
           const SizedBox(height: 12),
           Text(
@@ -392,10 +432,10 @@ class _EmptyHistory extends StatelessWidget {
           ),
           const SizedBox(height: 6),
           if (filter == null)
-            const Text(
+            Text(
               'Добавьте первое занятие, чтобы\nначать отслеживать прогресс.',
               textAlign: TextAlign.center,
-              style: TextStyle(color: muted),
+              style: TextStyle(color: colors.onSurfaceVariant),
             )
           else
             TextButton(onPressed: onReset, child: const Text('Показать все')),
