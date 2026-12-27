@@ -1,11 +1,15 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:intl/intl.dart';
 
+import '../data/workout_store.dart';
 import '../models/workout.dart';
+import '../style.dart';
 
-/// Экран добавления тренировки. Возвращает [Workout] через Navigator.pop.
+/// Одна форма для двух сценариев. Если workout задан, заполняем его данными.
 class AddWorkoutScreen extends StatefulWidget {
-  const AddWorkoutScreen({super.key});
+  const AddWorkoutScreen({super.key, required this.store, this.workout});
+  final WorkoutStore store;
+  final Workout? workout;
 
   @override
   State<AddWorkoutScreen> createState() => _AddWorkoutScreenState();
@@ -13,18 +17,34 @@ class AddWorkoutScreen extends StatefulWidget {
 
 class _AddWorkoutScreenState extends State<AddWorkoutScreen> {
   final _formKey = GlobalKey<FormState>();
-  final _durationController = TextEditingController();
-  final _distanceController = TextEditingController();
-  final _noteController = TextEditingController();
+  late WorkoutType _type;
+  late DateTime _date;
+  late final TextEditingController _duration;
+  late final TextEditingController _distance;
+  late final TextEditingController _note;
+  bool _saving = false;
 
-  WorkoutType _type = WorkoutType.running;
-  DateTime _date = DateTime.now();
+  @override
+  void initState() {
+    super.initState();
+    final item = widget.workout;
+    _type = item?.type ?? WorkoutType.running;
+    _date = item?.date ?? DateUtils.dateOnly(DateTime.now());
+    _duration = TextEditingController(text: item?.durationMinutes.toString());
+    _distance = TextEditingController(
+      text: item?.distanceKm
+          ?.toString()
+          .replaceAll('.', ',')
+          .replaceFirst(RegExp(r',0$'), ''),
+    );
+    _note = TextEditingController(text: item?.note);
+  }
 
   @override
   void dispose() {
-    _durationController.dispose();
-    _distanceController.dispose();
-    _noteController.dispose();
+    _duration.dispose();
+    _distance.dispose();
+    _note.dispose();
     super.dispose();
   }
 
@@ -35,85 +55,170 @@ class _AddWorkoutScreenState extends State<AddWorkoutScreen> {
       firstDate: DateTime(2020),
       lastDate: DateTime.now(),
     );
-    if (picked != null) setState(() => _date = picked);
+    if (picked != null && mounted) setState(() => _date = picked);
   }
 
-  void _save() {
-    if (!_formKey.currentState!.validate()) return;
-    final distanceText = _distanceController.text.trim().replaceAll(',', '.');
-    Navigator.of(context).pop(Workout(
-      id: DateTime.now().microsecondsSinceEpoch.toString(),
+  String? _checkMinutes(String? value) {
+    final minutes = int.tryParse(value?.trim() ?? '', radix: 10);
+    if (minutes == null || minutes < 1 || minutes > 1440) {
+      return 'Введите целое число от 1 до 1440';
+    }
+    return null;
+  }
+
+  String? _checkDistance(String? value) {
+    final text = value?.trim().replaceAll(',', '.') ?? '';
+    if (text.isEmpty) return null;
+    if (!RegExp(r'^\d{1,5}(\.\d{1,3})?$').hasMatch(text) ||
+        double.parse(text) <= 0) {
+      return 'Укажите километры, например 5,25';
+    }
+    return null;
+  }
+
+  Future<void> _save() async {
+    if (_saving || !_formKey.currentState!.validate()) return;
+    final km = _distance.text.trim().replaceAll(',', '.');
+    final workout = Workout(
+      id:
+          widget.workout?.id ??
+          DateTime.now().microsecondsSinceEpoch.toString(),
       type: _type,
       date: _date,
-      durationMinutes: int.parse(_durationController.text.trim()),
-      distanceKm: distanceText.isEmpty ? null : double.parse(distanceText),
-      note: _noteController.text.trim(),
-    ));
+      durationMinutes: int.parse(_duration.text.trim()),
+      distanceKm: km.isEmpty ? null : double.parse(km),
+      note: _note.text.trim(),
+    );
+
+    setState(() => _saving = true);
+    try {
+      await widget.store.save(workout);
+      if (mounted) Navigator.pop(context, workout);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _saving = false);
+      showSaveError(context);
+    }
   }
 
   @override
   Widget build(BuildContext context) {
+    final editing = widget.workout != null;
     return Scaffold(
-      appBar: AppBar(title: const Text('Новая тренировка')),
-      body: Form(
-        key: _formKey,
-        child: ListView(
-          padding: const EdgeInsets.all(16),
-          children: [
-            DropdownButtonFormField<WorkoutType>(
-              initialValue: _type,
-              decoration: const InputDecoration(labelText: 'Вид тренировки'),
-              items: [
-                for (final t in WorkoutType.values)
-                  DropdownMenuItem(value: t, child: Text('${t.emoji}  ${t.title}')),
-              ],
-              onChanged: (t) => setState(() => _type = t!),
+      appBar: AppBar(
+        title: Text(editing ? 'Изменить тренировку' : 'Новая тренировка'),
+      ),
+      body: SafeArea(
+        child: Align(
+          alignment: Alignment.topCenter,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 540),
+            child: Form(
+              key: _formKey,
+              child: ListView(
+                keyboardDismissBehavior:
+                    ScrollViewKeyboardDismissBehavior.onDrag,
+                padding: const EdgeInsets.all(20),
+                children: [
+                  const Text('Вид тренировки', style: label),
+                  const SizedBox(height: 8),
+                  DropdownButtonFormField<WorkoutType>(
+                    key: const Key('type'),
+                    initialValue: _type,
+                    isExpanded: true,
+                    borderRadius: BorderRadius.circular(16),
+                    decoration: const InputDecoration(
+                      contentPadding: EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 12,
+                      ),
+                    ),
+                    items: [
+                      for (final type in WorkoutType.values)
+                        DropdownMenuItem(
+                          value: type,
+                          child: Row(
+                            children: [
+                              SportIcon(type, size: 34),
+                              const SizedBox(width: 12),
+                              Expanded(child: Text(type.title)),
+                            ],
+                          ),
+                        ),
+                    ],
+                    onChanged: (type) => setState(() => _type = type!),
+                  ),
+                  const SizedBox(height: 20),
+                  const Text('Дата', style: label),
+                  const SizedBox(height: 8),
+                  InkWell(
+                    key: const Key('date'),
+                    onTap: _pickDate,
+                    borderRadius: BorderRadius.circular(14),
+                    child: InputDecorator(
+                      decoration: const InputDecoration(
+                        prefixIcon: Icon(
+                          Icons.calendar_today_outlined,
+                          size: 21,
+                          color: blue,
+                        ),
+                        suffixIcon: Icon(Icons.chevron_right_rounded),
+                      ),
+                      child: Text(
+                        DateFormat('d MMMM y', 'ru').format(_date),
+                        style: const TextStyle(fontSize: 16),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+                  const Text('Длительность, мин', style: label),
+                  const SizedBox(height: 8),
+                  TextFormField(
+                    key: const Key('duration'),
+                    controller: _duration,
+                    textInputAction: TextInputAction.next,
+                    keyboardType: TextInputType.number,
+                    decoration: const InputDecoration(hintText: 'Например, 45'),
+                    validator: _checkMinutes,
+                  ),
+                  const SizedBox(height: 20),
+                  const Text('Дистанция, км', style: label),
+                  const SizedBox(height: 8),
+                  TextFormField(
+                    key: const Key('distance'),
+                    controller: _distance,
+                    textInputAction: TextInputAction.next,
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
+                    decoration: const InputDecoration(
+                      hintText: 'Необязательно',
+                    ),
+                    validator: _checkDistance,
+                  ),
+                  const SizedBox(height: 20),
+                  const Text('Заметка', style: label),
+                  const SizedBox(height: 8),
+                  TextFormField(
+                    key: const Key('note'),
+                    controller: _note,
+                    decoration: const InputDecoration(
+                      hintText: 'Как прошла тренировка?',
+                    ),
+                    minLines: 2,
+                    maxLines: 5,
+                    maxLength: 500,
+                  ),
+                  const SizedBox(height: 20),
+                  FilledButton.icon(
+                    onPressed: _saving ? null : _save,
+                    icon: const Icon(Icons.check_rounded),
+                    label: Text(editing ? 'Сохранить изменения' : 'Сохранить'),
+                  ),
+                ],
+              ),
             ),
-            const SizedBox(height: 12),
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: const Icon(Icons.calendar_today),
-              title: Text(DateFormat('d MMMM y', 'ru').format(_date)),
-              trailing: TextButton(onPressed: _pickDate, child: const Text('Изменить')),
-            ),
-            TextFormField(
-              key: const Key('duration'),
-              controller: _durationController,
-              keyboardType: TextInputType.number,
-              decoration: const InputDecoration(labelText: 'Длительность, мин *'),
-              validator: (v) {
-                final n = int.tryParse(v?.trim() ?? '');
-                if (n == null || n <= 0) return 'Введите число минут больше 0';
-                return null;
-              },
-            ),
-            const SizedBox(height: 12),
-            TextFormField(
-              key: const Key('distance'),
-              controller: _distanceController,
-              keyboardType: const TextInputType.numberWithOptions(decimal: true),
-              decoration: const InputDecoration(labelText: 'Дистанция, км'),
-              validator: (v) {
-                final text = v?.trim().replaceAll(',', '.') ?? '';
-                if (text.isEmpty) return null;
-                final n = double.tryParse(text);
-                if (n == null || n <= 0) return 'Введите положительное число';
-                return null;
-              },
-            ),
-            const SizedBox(height: 12),
-            TextFormField(
-              controller: _noteController,
-              decoration: const InputDecoration(labelText: 'Заметка'),
-              maxLines: 2,
-            ),
-            const SizedBox(height: 24),
-            FilledButton.icon(
-              onPressed: _save,
-              icon: const Icon(Icons.check),
-              label: const Text('Сохранить'),
-            ),
-          ],
+          ),
         ),
       ),
     );

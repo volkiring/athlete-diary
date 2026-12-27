@@ -1,30 +1,67 @@
-import 'package:flutter/material.dart';
-import 'package:intl/date_symbol_data_local.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'data/workout_store.dart';
 import 'screens/home_screen.dart';
+import 'style.dart';
 
-Future<void> main() async {
+void main() {
   WidgetsFlutterBinding.ensureInitialized();
-  await initializeDateFormatting('ru');
-  runApp(AthleteDiaryApp(store: WorkoutStore()));
+  final store = WorkoutStore(SharedPreferencesAsync());
+  runApp(AthleteDiaryApp(store: store));
 }
 
-class AthleteDiaryApp extends StatelessWidget {
+class AthleteDiaryApp extends StatefulWidget {
   const AthleteDiaryApp({super.key, required this.store});
-
   final WorkoutStore store;
+
+  @override
+  State<AthleteDiaryApp> createState() => _AthleteDiaryAppState();
+}
+
+class _AthleteDiaryAppState extends State<AthleteDiaryApp> {
+  // Читаем данные один раз при запуске, а не при каждой перерисовке.
+  late Future<void> _loading = widget.store.load();
 
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
       title: 'Дневник спортсмена',
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        colorSchemeSeed: Colors.deepOrange,
-        useMaterial3: true,
+      theme: diaryTheme,
+      locale: const Locale('ru'),
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
+      supportedLocales: const [Locale('ru')],
+      home: FutureBuilder<void>(
+        future: _loading,
+        builder: (context, snapshot) {
+          if (snapshot.hasError) {
+            // Не открываем пустую форму поверх нечитаемого дневника.
+            return Scaffold(
+              body: Center(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Text('Не удалось открыть дневник'),
+                    TextButton(
+                      onPressed: () => setState(() {
+                        _loading = widget.store.load();
+                      }),
+                      child: const Text('Попробовать снова'),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          }
+          if (snapshot.connectionState != ConnectionState.done) {
+            return const Scaffold(
+              body: Center(child: CircularProgressIndicator()),
+            );
+          }
+          return HomeScreen(store: widget.store);
+        },
       ),
-      home: HomeScreen(store: store),
     );
   }
 }

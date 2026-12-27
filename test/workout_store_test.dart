@@ -1,61 +1,116 @@
 import 'package:athlete_diary/data/workout_store.dart';
 import 'package:athlete_diary/models/workout.dart';
+import 'package:athlete_diary/style.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-Workout _workout(String id, DateTime date, {int minutes = 30, double? km}) =>
-    Workout(
-      id: id,
-      type: WorkoutType.running,
-      date: date,
-      durationMinutes: minutes,
-      distanceKm: km,
-    );
+import 'memory_preferences.dart';
+
+Workout workout(
+  String id,
+  int day, {
+  int minutes = 30,
+  double? km,
+  WorkoutType type = WorkoutType.running,
+}) => Workout(
+  id: id,
+  type: type,
+  date: DateTime(2026, 10, day),
+  durationMinutes: minutes,
+  distanceKm: km,
+  note: 'Пробный забег',
+);
 
 void main() {
-  test('считает общую статистику', () {
-    final store = WorkoutStore()
-      ..add(_workout('1', DateTime(2026, 10, 1), minutes: 30, km: 5))
-      ..add(_workout('2', DateTime(2026, 10, 2), minutes: 60));
+  late MemoryPreferences disk;
+  late WorkoutStore store;
+  final today = DateTime(2026, 10, 25, 18);
 
+  test('суммарное время сохраняет полные часы и остаток минут', () {
+    expect(durationText(0), '0 мин');
+    expect(durationText(60), '1 ч');
+    expect(durationText(125), '2 ч 5 мин');
+  });
+
+  setUp(() {
+    disk = MemoryPreferences();
+    store = WorkoutStore(disk);
+  });
+
+  test('суммирует минуты и километры, фильтрует только историю', () async {
+    await store.save(workout('1', 1, km: 5));
+    await store.save(workout('2', 2, minutes: 60, type: WorkoutType.gym));
+    expect(store.history(type: WorkoutType.gym).single.id, '2');
+    expect(store.history(type: WorkoutType.swimming), isEmpty);
     expect(store.totalCount, 2);
     expect(store.totalMinutes, 90);
     expect(store.totalDistanceKm, 5);
   });
 
-  test('сортирует от новых к старым и удаляет', () {
-    final store = WorkoutStore()
-      ..add(_workout('old', DateTime(2026, 1, 1)))
-      ..add(_workout('new', DateTime(2026, 2, 1)));
-
-    expect(store.workouts.first.id, 'new');
-    store.remove('new');
-    expect(store.workouts.map((w) => w.id), ['old']);
+  test('сначала новые, при одинаковой дате сначала последняя запись', () async {
+    await store.save(workout('1', 10));
+    await store.save(workout('2', 1));
+    await store.save(workout('3', 10));
+    expect(store.history().map((w) => w.id), ['3', '1', '2']);
   });
 
-  test('считает тренировки за последние 7 дней', () {
-    final now = DateTime(2026, 10, 25, 18);
-    final store = WorkoutStore()
-      ..add(_workout('a', DateTime(2026, 10, 25)))
-      ..add(_workout('b', DateTime(2026, 10, 19)))
-      ..add(_workout('c', DateTime(2026, 10, 18)));
+  test(
+    'после перезапуска остаются цель и правки, удалённое не возвращается',
+    () async {
+      await store.save(workout('1', 1, km: 5));
+      await store.save(workout('1', 4, minutes: 45, type: WorkoutType.gym));
+      await store.save(workout('2', 1));
+      await store.remove('2');
+      await store.setWeeklyGoal(5);
+      final restored = WorkoutStore(disk);
+      await restored.load();
+      final item = restored.history().single;
+      expect(item.id, '1');
+      expect(item.date, DateTime(2026, 10, 4));
+      expect(item.type, WorkoutType.gym);
+      expect(item.note, 'Пробный забег');
+      expect(item.distanceKm, isNull);
+      expect(restored.totalMinutes, 45);
+      expect(restored.weeklyGoal, 5);
+    },
+  );
 
-    expect(store.countLastDays(7, now: now), 2);
+  test('считает с полуночи шесть дней назад, исключает будущее', () async {
+    for (final day in [18, 19, 25, 26]) {
+      await store.save(workout('$day', day));
+    }
+    expect(store.countLastDays(7, now: today), 2);
+    expect(store.goalProgress(now: today), closeTo(2 / 3, 0.001));
+    await store.setWeeklyGoal(1);
+    expect(store.goalProgress(now: today), 1.0);
+    expect(() => store.setWeeklyGoal(0), throwsRangeError);
+    expect(() => store.setWeeklyGoal(8), throwsRangeError);
   });
 
-  test('прогресс недельной цели не больше 100%', () {
-    final now = DateTime(2026, 10, 25, 18);
-    final store = WorkoutStore()
-      ..add(_workout('a', DateTime(2026, 10, 24)))
-      ..add(_workout('b', DateTime(2026, 10, 25)));
-
-    expect(store.weeklyGoal, 3);
-    expect(store.goalProgress(now: now), closeTo(2 / 3, 0.001));
-    store.setWeeklyGoal(1);
-    expect(store.goalProgress(now: now), 1.0);
+  test('считает тренировки, даже если они в один день', () async {
+    await store.save(workout('1', 25));
+    await store.save(workout('2', 25));
+    expect(store.countLastDays(7, now: today), 2);
   });
 
-  test('темп считается только при наличии дистанции', () {
-    expect(_workout('1', DateTime(2026), minutes: 50, km: 10).paceMinPerKm, 5);
-    expect(_workout('2', DateTime(2026)).paceMinPerKm, isNull);
+  test('темп переводится в минуты и секунды и учитывает округление', () {
+    expect(workout('1', 1).paceMinPerKm, isNull);
+    expect(workout('2', 1, km: 0).paceMinPerKm, isNull);
+    final pace = workout('3', 1, minutes: 27, km: 5).paceMinPerKm!;
+    expect(pace, 5.4);
+    expect(paceText(pace), '5:24');
+    expect(paceText(5.999), '6:00');
   });
+
+  test(
+    'ошибка записи не меняет статистику, сохранение можно повторить',
+    () async {
+      await store.save(workout('1', 1, km: 2.5));
+      disk.failWrites.value = true;
+      await expectLater(store.remove('1'), throwsException);
+      expect(store.totalDistanceKm, 2.5);
+      disk.failWrites.value = false;
+      await store.remove('1');
+      expect(store.totalCount, 0);
+    },
+  );
 }
