@@ -1,0 +1,95 @@
+import 'package:intl/intl.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../data/workout_store.dart';
+import '../models/workout.dart';
+import '../style.dart';
+
+/// Показывает рекорды за всё время. Каждая строка открывает исходную запись.
+class PersonalRecords extends StatelessWidget {
+  const PersonalRecords({
+    super.key,
+    required this.store,
+    required this.onOpen,
+    this.initiallyExpanded = false,
+  });
+
+  final WorkoutStore store;
+  final ValueChanged<Workout> onOpen;
+  final bool initiallyExpanded;
+
+  @override
+  Widget build(BuildContext context) {
+    final records = store.records;
+    return Material(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(18),
+      clipBehavior: Clip.antiAlias,
+      child: ExpansionTile(
+        key: const PageStorageKey('records'),
+        initiallyExpanded: initiallyExpanded,
+        shape: const Border(),
+        collapsedShape: const Border(),
+        iconColor: blue,
+        collapsedIconColor: muted,
+        leading: const CircleAvatar(
+          radius: 18,
+          backgroundColor: Color(0xFFFFF1D2),
+          child: Icon(Icons.emoji_events_rounded, color: Color(0xFFBD6A00)),
+        ),
+        title: const Text('Личные рекорды', style: label),
+        children: [
+          const Divider(height: 1, color: line, indent: 16, endIndent: 16),
+          _row(
+            title: 'Длительность',
+            item: records.longest,
+            value: (w) => durationText(w.durationMinutes),
+            hint: 'Добавьте первую тренировку',
+          ),
+          _row(
+            title: 'Дистанция',
+            item: records.farthest,
+            value: (w) => '${distanceText(w.distanceKm!)} км',
+            hint: 'Укажите километры в тренировке',
+          ),
+          _row(
+            title: 'Темп бега',
+            item: records.fastestRun,
+            value: (w) => '${paceText(w.paceMinPerKm!)} мин/км',
+            hint: 'Запишите пробежку с дистанцией',
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _row({
+    required String title,
+    required Workout? item,
+    required String Function(Workout) value,
+    required String hint,
+  }) {
+    return ListTile(
+      onTap: item == null ? null : () => onOpen(item),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 3),
+      title: Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        spacing: 8,
+        children: [
+          Text(title, style: label),
+          if (item != null)
+            Text(value(item), style: label.copyWith(color: blue)),
+        ],
+      ),
+      subtitle: Text(
+        item == null
+            ? hint
+            : '${item.type.title}, ${DateFormat('d MMM y', 'ru').format(item.date)}',
+        style: const TextStyle(fontSize: 13, color: muted),
+      ),
+      trailing: item == null
+          ? null
+          : const Icon(Icons.chevron_right_rounded, color: muted, size: 20),
+    );
+  }
+}

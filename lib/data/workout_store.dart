@@ -89,6 +89,32 @@ class WorkoutStore extends ChangeNotifier {
       _workouts.fold(0.0, (sum, w) => sum + (w.distanceKm ?? 0));
   int get weeklyGoal => _weeklyGoal;
 
+  /// За один проход находим три тренировки. При равенстве остаётся
+  /// первая добавленная запись. Фильтр истории на рекорды не влияет.
+  ({Workout? longest, Workout? farthest, Workout? fastestRun}) get records {
+    Workout? longest;
+    Workout? farthest;
+    Workout? fastestRun;
+
+    for (final item in _workouts) {
+      if (item.durationMinutes > (longest?.durationMinutes ?? 0)) {
+        longest = item;
+      }
+      if ((item.distanceKm ?? 0) > (farthest?.distanceKm ?? 0)) {
+        farthest = item;
+      }
+
+      // Чем меньше минут на километр, тем быстрее пробежка.
+      final pace = item.paceMinPerKm;
+      if (item.type == WorkoutType.running &&
+          pace != null &&
+          pace < (fastestRun?.paceMinPerKm ?? double.infinity)) {
+        fastestRun = item;
+      }
+    }
+    return (longest: longest, farthest: farthest, fastestRun: fastestRun);
+  }
+
   /// Семь календарных дней, включая сегодня. Верхняя граница не входит.
   int countLastDays(int days, {DateTime? now}) {
     final today = now ?? DateTime.now();

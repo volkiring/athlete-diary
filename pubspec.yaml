@@ -1,7 +1,7 @@
 name: athlete_diary
 description: Дневник спортсмена для учёта тренировок и недельных целей.
 publish_to: 'none'
-version: 1.0.0+2
+version: 1.1.0+3
 
 environment:
   sdk: '>=3.13.0 <4.0.0'

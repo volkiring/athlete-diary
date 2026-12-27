@@ -36,6 +36,53 @@ void main() {
     store = WorkoutStore(disk);
   });
 
+  test(
+    'для пустого дневника и занятий без дистанции нет выдуманных рекордов',
+    () async {
+      expect(store.records.longest, isNull);
+      await store.save(workout('gym', 10, type: WorkoutType.gym));
+      await store.save(workout('run', 11, minutes: 25));
+      expect(store.records.longest?.id, 'gym');
+      expect(store.records.farthest, isNull);
+      expect(store.records.fastestRun, isNull);
+    },
+  );
+
+  test('выбирает максимумы времени и километров, минимальный темп только среди пробежек', () async {
+    await store.save(
+      workout('ride', 1, minutes: 40, km: 20, type: WorkoutType.cycling),
+    );
+    await store.save(workout('gym', 2, minutes: 60, type: WorkoutType.gym));
+    await store.save(workout('slow', 3, minutes: 30, km: 5));
+    await store.save(workout('fast', 4, minutes: 27, km: 5));
+    final restored = WorkoutStore(disk);
+    await restored.load();
+    expect(restored.records.longest?.id, 'gym');
+    expect(restored.records.farthest?.id, 'ride');
+    expect(restored.records.fastestRun?.id, 'fast');
+  });
+
+  test(
+    'при равенстве остаётся первая запись, правка и удаление меняют лидера',
+    () async {
+      await store.save(workout('a', 1, km: 5));
+      await store.save(workout('b', 2, km: 5));
+      expect(store.records.fastestRun?.id, 'a');
+      expect(store.records.longest?.id, 'a');
+      expect(store.records.farthest?.id, 'a');
+      await store.save(workout('a', 1, minutes: 15, km: 2));
+      expect(store.records.longest?.id, 'b');
+      expect(store.records.farthest?.id, 'b');
+      expect(store.records.fastestRun?.id, 'b');
+      await store.remove('b');
+      expect(store.records.fastestRun?.id, 'a');
+      await store.remove('a');
+      expect(store.records.fastestRun, isNull);
+      expect(store.records.farthest, isNull);
+      expect(store.records.longest, isNull);
+    },
+  );
+
   test('суммирует минуты и километры, фильтрует только историю', () async {
     await store.save(workout('1', 1, km: 5));
     await store.save(workout('2', 2, minutes: 60, type: WorkoutType.gym));

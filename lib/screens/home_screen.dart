@@ -5,6 +5,7 @@ import '../data/workout_store.dart';
 import '../models/workout.dart';
 import '../style.dart';
 import 'add_workout_screen.dart';
+import 'personal_records.dart';
 import 'summary.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -126,7 +127,9 @@ class _HomeScreenState extends State<HomeScreen> {
             children: [
               if (!wide) ...[
                 Summary(store: widget.store),
-                const SizedBox(height: 14),
+                const SizedBox(height: 12),
+                PersonalRecords(store: widget.store, onOpen: _openForm),
+                const SizedBox(height: 8),
               ],
               _historyTitle(),
               const SizedBox(height: 6),
@@ -219,6 +222,12 @@ class _HomeScreenState extends State<HomeScreen> {
                                   Summary(store: widget.store),
                                   const SizedBox(height: 20),
                                   addButton,
+                                  const SizedBox(height: 20),
+                                  PersonalRecords(
+                                    store: widget.store,
+                                    onOpen: _openForm,
+                                    initiallyExpanded: true,
+                                  ),
                                 ],
                               ),
                             ),

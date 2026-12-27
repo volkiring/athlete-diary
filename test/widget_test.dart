@@ -30,6 +30,57 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  testWidgets('на телефоне рекорд открывает форму и меняется после правки', (
+    tester,
+  ) async {
+    await start(tester, width: 320);
+    await tap(tester, find.text('Личные рекорды'));
+    expect(find.text('Запишите пробежку с дистанцией'), findsOneWidget);
+    await store.save(
+      Workout(
+        id: 'run',
+        date: DateTime(2026, 1, 1),
+        type: WorkoutType.running,
+        durationMinutes: 27,
+        distanceKm: 5,
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tap(tester, find.text('Темп бега'));
+    expect(find.text('Изменить тренировку'), findsOneWidget);
+    await tester.enterText(find.byKey(const Key('duration')), '30');
+    await tap(tester, find.text('Сохранить изменения'));
+    expect(store.totalCount, 1);
+    expect(
+      find.descendant(
+        of: find.byType(ExpansionTile),
+        matching: find.text('6:00 мин/км'),
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets(
+    'на широком экране фильтр истории не скрывает рекорд другого вида',
+    (tester) async {
+      await store.save(
+        Workout(
+          id: 'ride',
+          date: DateTime(2026, 1, 1),
+          type: WorkoutType.cycling,
+          durationMinutes: 45,
+          distanceKm: 15,
+        ),
+      );
+      await start(tester, width: 1024);
+      await tap(tester, find.text('Все виды'));
+      await tap(tester, find.text('Бег'));
+      expect(find.text('Таких тренировок пока нет'), findsOneWidget);
+      expect(find.text('15 км'), findsNWidgets(2));
+      expect(find.text('Запишите пробежку с дистанцией'), findsOneWidget);
+    },
+  );
+
   testWidgets('календарь на русском, фильтр можно снять через меню', (
     tester,
   ) async {
