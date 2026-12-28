@@ -6,6 +6,7 @@ import '../models/workout.dart';
 import '../style.dart';
 import 'achievements.dart';
 import 'add_workout_screen.dart';
+import 'exercise_library.dart';
 import 'personal_records.dart';
 import 'summary.dart';
 
@@ -141,6 +142,8 @@ class _HomeScreenState extends State<HomeScreen> {
               if (!wide) ...[
                 Summary(store: widget.store),
                 const SizedBox(height: 12),
+                const ExerciseLink(),
+                const SizedBox(height: 8),
                 Achievements(items: widget.store.achievements),
                 const SizedBox(height: 8),
                 PersonalRecords(store: widget.store, onOpen: _openForm),
@@ -251,6 +254,8 @@ class _HomeScreenState extends State<HomeScreen> {
                                   const SizedBox(height: 20),
                                   addButton,
                                   const SizedBox(height: 20),
+                                  const ExerciseLink(),
+                                  const SizedBox(height: 10),
                                   Achievements(
                                     items: widget.store.achievements,
                                   ),

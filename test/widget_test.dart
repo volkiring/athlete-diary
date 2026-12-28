@@ -160,6 +160,8 @@ void main() {
       await tester.enterText(distance, '5,0');
       await tester.enterText(find.byKey(const Key('note')), 'В парке');
       await tap(tester, find.text('Сохранить'));
+      await tester.drag(find.byType(ListView), const Offset(0, -240));
+      await tester.pumpAndSettle();
       expect(find.text('5:24 мин/км'), findsOneWidget);
       expect(find.text('В парке'), findsOneWidget);
       final id = store.history().single.id;
@@ -198,6 +200,8 @@ void main() {
       await tester.enterText(find.byKey(const Key('duration')), '60');
       await tap(tester, find.text('Сохранить'));
       expect(store.history().single.type, WorkoutType.gym);
+      await tester.drag(find.byType(ListView), const Offset(0, -240));
+      await tester.pumpAndSettle();
       await tap(tester, find.text('Все виды').hitTestable());
       await tap(tester, find.text('Бег').last);
       expect(find.text('Таких тренировок пока нет'), findsOneWidget);

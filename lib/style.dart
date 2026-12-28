@@ -71,6 +71,11 @@ ThemeData diaryTheme(Brightness brightness) {
   );
 }
 
+Color studioColor(BuildContext context) =>
+    Theme.of(context).brightness == Brightness.dark
+    ? const Color(0xFF5775A5)
+    : const Color(0xFFDEEBFF);
+
 class SportIcon extends StatelessWidget {
   const SportIcon(this.type, {super.key, this.size = 46});
   final WorkoutType type;

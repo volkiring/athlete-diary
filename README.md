@@ -14,6 +14,22 @@
 
 Темп показывается при наличии дистанции. Например, 27 минут на 5 км дают 5 минут 24 секунды на километр.
 
+## Техника упражнений
+
+Откройте «Техника упражнений» под графиком. Выберите карточку, чтобы увидеть движение, три шага и разбор частой ошибки. Нажмите на паузу, перетащите ползунок к нужной фазе или нажмите «1×», чтобы замедлить повтор вдвое. Если в системе отключена анимация, показ можно запустить вручную.
+
+![Шесть упражнений в движении](screenshots/technique.gif)
+
+В приложении каждый повтор складывается из 36 оригинальных кадров в одном файле WebP. Изображения и описания встроены в сборку. Справочник работает без запросов к видеосервисам, не меняет статистику и не записывает тренировку автоматически.
+
+<img src="screenshots/library.png" width="245" alt="Выбор упражнения"> <img src="screenshots/squat.png" width="245" alt="Пауза и разбор приседа"> <img src="screenshots/bench.png" width="245" alt="Жим лёжа в тёмной теме">
+
+### Материалы для сверки техники
+
+- Для упражнений со штангой использованы описания ACE. [Присед](https://www.acefitness.org/resources/everyone/exercise-library/11/back-squat/), [жим лёжа](https://www.acefitness.org/resources/everyone/exercise-library/5/chest-press/), [становая тяга](https://www.acefitness.org/resources/everyone/exercise-library/6/deadlift/).
+- Для остальных упражнений использованы материалы ACE о [жиме гантелей](https://www.acefitness.org/resources/pros/expert-articles/3718/total-body-dumbbell-workout/), [движении рук при жиме](https://www.acefitness.org/resources/everyone/exercise-library/45/seated-overhead-press/), [подтягиваниях](https://www.acefitness.org/resources/everyone/exercise-library/191/pull-ups/) и [отжиманиях](https://www.acefitness.org/resources/everyone/exercise-library/41/push-up/).
+- Иллюстрации показывают один вариант движения. При освоении упражнения полезно проверить технику с тренером. [Рекомендации Mayo Clinic](https://www.mayoclinic.org/healthy-lifestyle/fitness/in-depth/weight-training/art-20045842).
+
 ## График и достижения
 
 График показывает минуты тренировок за последние семь календарных дней. Если за день было несколько занятий, их длительность суммируется. Короткая серая черта обозначает день отдыха. Нажмите на столбец, чтобы увидеть дату и минуты.
@@ -84,6 +100,10 @@ APK появится в `build/app/outputs/flutter-apk/app-release.apk`. В уч
 | [lib/screens/achievements.dart](lib/screens/achievements.dart) | Список наград и прогресс |
 | [lib/screens/personal_records.dart](lib/screens/personal_records.dart) | Рекорды и переход к исходным тренировкам |
 | [lib/screens/add_workout_screen.dart](lib/screens/add_workout_screen.dart) | Общая форма создания и редактирования |
+| [lib/models/exercise.dart](lib/models/exercise.dart) | Список упражнений, фазы, шаги и ошибки |
+| [lib/screens/exercise_library.dart](lib/screens/exercise_library.dart) | Справочник с миниатюрами |
+| [lib/screens/exercise_screen.dart](lib/screens/exercise_screen.dart) | Карточка выбранного упражнения и подсказки |
+| [lib/screens/exercise_player.dart](lib/screens/exercise_player.dart) | Анимация, пауза, скорость и перемотка |
 | [lib/style.dart](lib/style.dart) | Светлая и тёмная темы, значки и форматирование чисел |
 
 `WorkoutStore` хранит небольшой дневник в виде одной JSON-строки через `shared_preferences`. После успешной записи `notifyListeners()` обновляет интерфейс. Данные привязаны к приложению на устройстве или к профилю браузера и адресу страницы, включая порт. Синхронизации и резервного копирования нет. Очистка данных приложения или сайта удалит дневник.
@@ -95,7 +115,7 @@ flutter analyze
 flutter test
 ```
 
-В [test](test) проверяются расчёты, медали, график, рекорды, переключение темы, загрузка прежних записей и поведение при ошибках. Есть сценарии работы с формой, фильтром, целью и календарём.
+В [test](test) проверяются расчёты, медали, график, рекорды, переключение темы, загрузка прежних записей и поведение при ошибках. Есть сценарии работы с формой, фильтром, целью и календарём. Отдельно проверяются переходы по всем шести карточкам и управление анимацией.
 
 ## Широкий экран
 
